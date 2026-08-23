@@ -16,8 +16,8 @@ PRESTITCH_METHODS = [
 SEARCH_METHODS = [
     "sequential_paper_bound_010", "sequential_paper_bound_020",
 ]
-ORACLE_METHODS = ["oracle_k1_paper"]
-JOINT_ORACLE_METHODS = ["dcs_paper_joint_oracle"]
+KNOWN_K1_METHODS = ["known_k1_sequential"]
+JOINT_KNOWN_K1_METHODS = ["joint_known_k1"]
 
 
 def distorted_cases(manifest):
@@ -68,10 +68,10 @@ def main():
         PRESTITCH_METHODS, all_c, args.device, args.dry_run)
     run(args.python, args.bench, args.out_root / "ablation_search",
         SEARCH_METHODS, dist_c, args.device, args.dry_run)
-    run(args.python, args.bench, args.out_root / "ablation_oracle",
-        ORACLE_METHODS, dist_c, args.device, args.dry_run)
-    run(args.python, args.bench, args.out_root / "ablation_joint_oracle",
-        JOINT_ORACLE_METHODS, dist_c, args.device, args.dry_run)
+    run(args.python, args.bench, args.out_root / "ablation_known_k1",
+        KNOWN_K1_METHODS, dist_c, args.device, args.dry_run)
+    run(args.python, args.bench, args.out_root / "ablation_joint_known_k1",
+        JOINT_KNOWN_K1_METHODS, dist_c, args.device, args.dry_run)
     print("all ablations complete", flush=True)
 
 

@@ -872,16 +872,16 @@ def compute_k1_recursive_colors(
     update_order = "positions_first",
     correction_mode = "pristine_cumulative",
     skip_diagonal = True,
-    oracle_k1 = None,
+    known_k1 = None,
     verbose = False,
 ):
     # positions_first: stitch -> estimate k1 -> re-correct (paper order).
     # distortion_first: estimate k1 -> correct -> stitch (stabilised).
     # k1_tol: stop once every increment stays below it for two iterations.
     # correction_mode selects the benchmark adaptation (fresh correction from
-    # pristine tiles) or the paper-style incremental resampling path.
-    # oracle_k1: diagnostic control; inject the exact residual each iteration
-    # instead of estimating it, so the cumulative correction equals oracle_k1.
+    # pristine tiles) or the DistortCorrect-based incremental resampling path.
+    # known_k1: diagnostic control; inject the exact residual each iteration
+    # instead of estimating it, so the cumulative correction equals known_k1.
     was_3d = tiles.ndim == 3
     if was_3d:
         tiles = tiles[:, np.newaxis, :, :]
@@ -889,11 +889,11 @@ def compute_k1_recursive_colors(
     ncolors = tiles.shape[1]
     tiles_original = tiles.copy()  # kept pristine for fresh correction
     k1_cumul = np.zeros(ncolors)
-    if oracle_k1 is None:
-        oracle = None
+    if known_k1 is None:
+        known_values = None
     else:
-        oracle = np.broadcast_to(
-            np.asarray(oracle_k1, dtype=float), (ncolors,)).copy()
+        known_values = np.broadcast_to(
+            np.asarray(known_k1, dtype=float), (ncolors,)).copy()
 
     if outlier_tiles is None:
         outlier_tiles = []
@@ -923,8 +923,8 @@ def compute_k1_recursive_colors(
     def _estimate_k1_once():
         k1color = []
         for c in range(ncolors):
-            if oracle is not None:
-                inc = float(oracle[c]) - k1_cumul[c]
+            if known_values is not None:
+                inc = float(known_values[c]) - k1_cumul[c]
             else:
                 if correction_mode == "pristine_cumulative":
                     estimate_tiles = tiles_original[good_ids, c]
@@ -1089,7 +1089,7 @@ class DistortCorrectStitcher:
         correction_mode = "pristine_cumulative",
         border = 64,
         skip_diagonal = True,
-        oracle_k1 = None,
+        known_k1 = None,
     ):
         self.k1_bounds = k1_bounds
         self.gamma = gamma
@@ -1107,7 +1107,7 @@ class DistortCorrectStitcher:
         self.correction_mode = correction_mode
         self.border = border
         self.skip_diagonal = skip_diagonal
-        self.oracle_k1 = oracle_k1
+        self.known_k1 = known_k1
 
     def pre_stitch(
         self,
@@ -1148,7 +1148,7 @@ class DistortCorrectStitcher:
             update_order=self.update_order,
             correction_mode=self.correction_mode,
             skip_diagonal=self.skip_diagonal,
-            oracle_k1=self.oracle_k1,
+            known_k1=self.known_k1,
             verbose=verbose,
         )
 

@@ -53,8 +53,8 @@ ABLATION_METHODS = (
     "dcs_paper_iter_1", "dcs_paper_iter_2", "dcs_paper_iter_5",
     "dcs_paper_iter_10", "dcs_paper_no_prestitch",
     "sequential_paper_no_prestitch", "sequential_paper_bound_010",
-    "sequential_paper_bound_020", "oracle_k1_paper",
-    "dcs_paper_joint_oracle",
+    "sequential_paper_bound_020", "known_k1_sequential",
+    "joint_known_k1",
 )
 METHODS = PRIMARY_METHODS + ABLATION_METHODS
 
@@ -124,7 +124,7 @@ def method_settings(method):
             "skip_diagonal": False,
             "final_position_gamma": 1.0,
         }
-    if method == "oracle_k1_paper":
+    if method == "known_k1_sequential":
         return {
             "paper_style": True,
             "pre_stitch_gamma_schedule": "default",
@@ -134,7 +134,7 @@ def method_settings(method):
             "skip_diagonal": False,
             "final_position_gamma": 1.0,
         }
-    if method == "dcs_paper_joint_oracle":
+    if method == "joint_known_k1":
         return {
             "paper_style": True,
             "n_iterations": N_ITERATIONS,
@@ -256,7 +256,7 @@ def run_sequential_paper_matched(
     }
 
 
-def run_oracle_k1_paper(
+def run_known_k1_sequential(
     tiles,
     p_ini,
     k1_true,
@@ -283,13 +283,13 @@ def run_oracle_k1_paper(
     }
 
 
-def run_dcs_paper_joint_oracle(
+def run_joint_known_k1(
     tiles,
     p_ini,
     k1_true,
     device = "cpu",
 ):
-    # Diagnostic control for the joint pipeline: same paper-style schedule
+    # Diagnostic control for the joint pipeline: same iterative schedule
     # and 25 feedback iterations, but the per-iteration k1 increment is the
     # exact residual to the injected true coefficient instead of an estimate.
     stitcher_cls = (DistortCorrectStitcherGPU if device == "cuda"
@@ -301,7 +301,7 @@ def run_dcs_paper_joint_oracle(
         boundary_frac=BOUNDARY_FRAC, boundary_px=PAPER_BOUNDARY_PX,
         position_damping=1.0, local_search=0,
         update_order="positions_first", correction_mode="incremental",
-        skip_diagonal=False, oracle_k1=k1_true,
+        skip_diagonal=False, known_k1=k1_true,
     )
     t0 = time.time()
     res = st.run(tiles, p_ini, do_sharpen=True, verbose=False)
@@ -345,10 +345,10 @@ def run_method(
         return run_sequential_paper_matched(
             tiles, p_ini, device=device,
             k1_bounds=SEQ_SEARCH_BOUNDS[method])
-    if method == "oracle_k1_paper":
-        return run_oracle_k1_paper(tiles, p_ini, k1_true, device=device)
-    if method == "dcs_paper_joint_oracle":
-        return run_dcs_paper_joint_oracle(tiles, p_ini, k1_true, device=device)
+    if method == "known_k1_sequential":
+        return run_known_k1_sequential(tiles, p_ini, k1_true, device=device)
+    if method == "joint_known_k1":
+        return run_joint_known_k1(tiles, p_ini, k1_true, device=device)
     raise ValueError(f"unknown method: {method}")
 
 
@@ -420,7 +420,7 @@ def process_case(
                 search_bounds = SEQ_SEARCH_BOUNDS.get(
                     method, SEQ_DEFAULT_BOUNDS)
                 search_gamma = 1.0
-            elif method in ("oracle_k1_paper", "dcs_paper_joint_oracle"):
+            elif method in ("known_k1_sequential", "joint_known_k1"):
                 search_bounds, search_gamma = None, None
             else:
                 raise ValueError(f"missing search settings for {method}")

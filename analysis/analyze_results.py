@@ -35,10 +35,10 @@ COMPARISONS = {
         "sequential_paper_bound_010", "sequential_paper_matched"),
     "sequential bound 0.020 - 0.015": (
         "sequential_paper_bound_020", "sequential_paper_matched"),
-    "oracle k1 - sequential": (
-        "oracle_k1_paper", "sequential_paper_matched"),
+    "known k1 - sequential": (
+        "known_k1_sequential", "sequential_paper_matched"),
     "joint known k1 - joint iterative": (
-        "dcs_paper_joint_oracle", "dcs_paper_style"),
+        "joint_known_k1", "dcs_paper_style"),
 }
 
 N_BOOT = 10000
@@ -182,7 +182,7 @@ def failure_counts(
     return out
 
 
-def position_gauge_rows(rows, manifest, methods):
+def position_reference_rows(rows, manifest, methods):
     cases = {case["case"]: case for case in manifest["cases"]}
     out = []
     for method in methods:
@@ -191,21 +191,21 @@ def position_gauge_rows(rows, manifest, methods):
         if not method_rows:
             continue
         n_tiles = len(cases[method_rows[0]["case"]]["positions_true"])
-        by_gauge = {f"tile_{i}": [] for i in range(n_tiles)}
-        by_gauge["optimal_translation"] = []
+        by_reference = {f"tile_{i}": [] for i in range(n_tiles)}
+        by_reference["optimal_translation"] = []
         for row in method_rows:
             estimated = np.asarray(row["positions"], dtype=float)
             true = np.asarray(cases[row["case"]]["positions_true"], dtype=float)
             for i in range(n_tiles):
                 error = ((estimated - estimated[i]) - (true - true[i]))
-                by_gauge[f"tile_{i}"].append(
+                by_reference[f"tile_{i}"].append(
                     float(np.sqrt(np.mean(np.sum(error ** 2, axis=1)))))
             residual = estimated - true
             residual -= residual.mean(axis=0)
-            by_gauge["optimal_translation"].append(
+            by_reference["optimal_translation"].append(
                 float(np.sqrt(np.mean(np.sum(residual ** 2, axis=1)))))
-        for gauge, values in by_gauge.items():
-            out.append([method, gauge, len(values), float(np.median(values))])
+        for reference, values in by_reference.items():
+            out.append([method, reference, len(values), float(np.median(values))])
     return out
 
 
@@ -348,12 +348,12 @@ def main():
                          "median_k1_error", "median_position_rmse"])
         writer.writerows(condition_rows)
 
-    gauge_rows = position_gauge_rows(rows, manifest, methods)
-    with (args.out / "position_gauge_sensitivity.csv").open(
+    reference_rows = position_reference_rows(rows, manifest, methods)
+    with (args.out / "position_reference_sensitivity.csv").open(
             "w", newline="") as f:
         writer = csv.writer(f)
-        writer.writerow(["method", "gauge", "n", "median_position_rmse"])
-        writer.writerows(gauge_rows)
+        writer.writerow(["method", "reference", "n", "median_position_rmse"])
+        writer.writerows(reference_rows)
 
 if __name__ == "__main__":
     main()

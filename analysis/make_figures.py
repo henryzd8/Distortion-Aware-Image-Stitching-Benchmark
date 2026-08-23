@@ -23,14 +23,14 @@ COLORS = {
     "joint_np": "#7fb3d5",
     "sequential": "#d62728",
     "sequential_np": "#f5a0a0",
-    "oracle": "#2ca02c",
+    "known_k1": "#2ca02c",
 }
 LABELS = {
     "joint": "Joint, iterative",
     "joint_np": "Joint, no pre-stitch",
     "sequential": "Sequential, one-shot",
     "sequential_np": "Sequential, no pre-stitch",
-    "oracle": "Oracle, true k1",
+    "known_k1": "True k1 supplied",
 }
 BOOT_SEED = 0
 
@@ -169,7 +169,7 @@ def fig3_prestitch(
     rows_joint_np,
     rows_seq,
     rows_seq_np,
-    rows_oracle,
+    rows_known_k1,
     out,
 ):
     groups = [
@@ -177,7 +177,7 @@ def fig3_prestitch(
         ("joint_np", distorted(rows_joint_np)),
         ("sequential", distorted(rows_seq)),
         ("sequential_np", distorted(rows_seq_np)),
-        ("oracle", distorted(rows_oracle)),
+        ("known_k1", distorted(rows_known_k1)),
     ]
     fig, axes = plt.subplots(1, 2, figsize=(9.5, 4.2))
     for ax, metric, ylab in (
@@ -311,21 +311,21 @@ def main():
         if abs(case["k1_true"]) > 1e-12
     ]
     distorted_manifest["case_count"] = len(distorted_manifest["cases"])
-    oracle_rows = method_rows(
-        validated_rows(Path("results/ablation_oracle"), distorted_manifest,
-                       ("oracle_k1_paper",)),
-        "oracle_k1_paper",
+    known_k1_rows = method_rows(
+        validated_rows(Path("results/ablation_known_k1"), distorted_manifest,
+                       ("known_k1_sequential",)),
+        "known_k1_sequential",
     )
 
     fig1_primary(joint, seq, args.out)
     fig2_feedback_dose(feedback, joint, args.out)
-    fig3_prestitch(joint, joint_np, seq, seq_np, oracle_rows, args.out)
+    fig3_prestitch(joint, joint_np, seq, seq_np, known_k1_rows, args.out)
     fig4_accuracy_runtime([
         ("joint", distorted(joint)),
         ("joint_np", distorted(joint_np)),
         ("sequential", distorted(seq)),
         ("sequential_np", distorted(seq_np)),
-        ("oracle", distorted(oracle_rows)),
+        ("known_k1", distorted(known_k1_rows)),
     ], args.out)
     fig5_signed_k1(joint, seq, args.out)
     print("figures written to", args.out)

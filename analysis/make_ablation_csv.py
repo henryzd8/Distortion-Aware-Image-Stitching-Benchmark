@@ -46,8 +46,8 @@ READABLE_COLUMNS = (
 # Use plain-language labels in the Excel workbook while retaining the
 # canonical method names in the raw JSON and CSV exports.
 EXCEL_SHEET_NAMES = {
-    "oracle_k1": "Known k1",
-    "joint_oracle": "Joint known k1",
+    "known_k1": "Known k1",
+    "joint_known_k1": "Joint known k1",
     "k1_magnitude": "K1 magnitude",
 }
 EXCEL_METHOD_NAMES = {
@@ -61,8 +61,8 @@ EXCEL_METHOD_NAMES = {
     "dcs_paper_iter_10": "Joint, 10 iterations",
     "sequential_paper_bound_010": "Sequential, +/-0.010 search",
     "sequential_paper_bound_020": "Sequential, +/-0.020 search",
-    "oracle_k1_paper": "Known k1",
-    "dcs_paper_joint_oracle": "Joint, known k1",
+    "known_k1_sequential": "Known k1",
+    "joint_known_k1": "Joint, known k1",
 }
 
 # Each group contains the ablation arms plus the reference arm used by the
@@ -118,20 +118,20 @@ ABLATION_SPECS = (
         "cases": "distorted",
     },
     {
-        "name": "oracle_k1",
-        "results": Path("results/ablation_oracle"),
+        "name": "known_k1",
+        "results": Path("results/ablation_known_k1"),
         "reference": Path("results/sequential"),
-        "methods": ("oracle_k1_paper", "sequential_paper_matched"),
-        "ablation_methods": ("oracle_k1_paper",),
+        "methods": ("known_k1_sequential", "sequential_paper_matched"),
+        "ablation_methods": ("known_k1_sequential",),
         "reference_methods": ("sequential_paper_matched",),
         "cases": "distorted",
     },
     {
-        "name": "joint_oracle",
-        "results": Path("results/ablation_joint_oracle"),
+        "name": "joint_known_k1",
+        "results": Path("results/ablation_joint_known_k1"),
         "reference": Path("results/distortcorrect"),
-        "methods": ("dcs_paper_joint_oracle", "dcs_paper_style"),
-        "ablation_methods": ("dcs_paper_joint_oracle",),
+        "methods": ("joint_known_k1", "dcs_paper_style"),
+        "ablation_methods": ("joint_known_k1",),
         "reference_methods": ("dcs_paper_style",),
         "cases": "distorted",
     },

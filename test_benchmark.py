@@ -10,7 +10,7 @@ from analysis.analyze_results import (
     check_results,
     load_all,
     paired_deltas,
-    position_gauge_rows,
+    position_reference_rows,
 )
 from distortcorrect_stitcher_gpu import (
     DistortCorrectStitcher,
@@ -101,8 +101,8 @@ def test_result_filenames_match_record_identity():
     directories = (
         "results/distortcorrect", "results/sequential",
         "results/ablation_feedback", "results/ablation_prestitch",
-        "results/ablation_search", "results/ablation_oracle",
-        "results/ablation_joint_oracle", "results/ablation_k1_magnitude",
+        "results/ablation_search", "results/ablation_known_k1",
+        "results/ablation_joint_known_k1", "results/ablation_k1_magnitude",
     )
     for directory in directories:
         for path in (ROOT / directory).glob("*.json"):
@@ -135,16 +135,16 @@ def test_search_ablation_is_complete_on_distorted_cases():
     assert len(rows) == 24 * len(methods)
 
 
-def test_oracle_ablation_is_complete_on_distorted_cases():
+def test_known_k1_control_is_complete_on_distorted_cases():
     manifest = json.loads((ROOT / "benchmark" / "manifest.json").read_text())
-    methods = ("oracle_k1_paper",)
-    rows = _check_dir(manifest, "results/ablation_oracle", methods,
+    methods = ("known_k1_sequential",)
+    rows = _check_dir(manifest, "results/ablation_known_k1", methods,
                       case_filter=lambda c: abs(c["k1_true"]) > 1e-12)
     assert len(rows) == 24
 
 
-def test_joint_oracle_injects_the_true_k1():
-    # The oracle control must drive the cumulative correction to the injected
+def test_joint_known_k1_injects_the_true_k1():
+    # The known-coefficient control must drive the cumulative correction to the injected
     # coefficient regardless of the search, without changing the loop shape.
     rng = np.random.default_rng(7)
     source = rng.random((64, 96), dtype=np.float32)
@@ -157,7 +157,7 @@ def test_joint_oracle_injects_the_true_k1():
         local_search=0,
         border=4,
         pre_stitch_gamma_schedule=[],
-        oracle_k1=0.004,
+        known_k1=0.004,
     )
     result = st.run(tiles, positions, do_sharpen=False)
     k1_total = float(np.sum(np.asarray(result.k1_history)[:, 0]))
@@ -165,12 +165,12 @@ def test_joint_oracle_injects_the_true_k1():
     assert result.k1_history[0][0] == 0.004  # full residual on the first step
 
 
-def test_joint_oracle_results_are_complete_on_distorted_cases():
+def test_joint_known_k1_results_are_complete_on_distorted_cases():
     manifest = json.loads((ROOT / "benchmark" / "manifest.json").read_text())
-    methods = ("dcs_paper_joint_oracle",)
+    methods = ("joint_known_k1",)
     rows = _check_dir(
         manifest,
-        "results/ablation_joint_oracle",
+        "results/ablation_joint_known_k1",
         methods,
         case_filter=lambda c: abs(c["k1_true"]) > 1e-12,
     )
@@ -192,12 +192,12 @@ def test_k1_magnitude_results_are_complete():
     assert len(rows) == manifest["case_count"] * len(methods)
 
 
-def test_position_gauge_sensitivity_matches_paper():
+def test_position_reference_sensitivity_matches_paper():
     manifest = json.loads((ROOT / "benchmark" / "manifest.json").read_text())
     methods = ("dcs_paper_style", "sequential_paper_matched")
     rows = load_all(ROOT / "results/distortcorrect", manifest)
     rows += load_all(ROOT / "results/sequential", manifest)
-    values = position_gauge_rows(rows, manifest, methods)
+    values = position_reference_rows(rows, manifest, methods)
     by_method = {
         method: {row[1]: row[3] for row in values if row[0] == method}
         for method in methods
@@ -225,11 +225,11 @@ def main():
     test_feedback_ablation_is_complete()
     test_prestitch_ablation_is_complete()
     test_search_ablation_is_complete_on_distorted_cases()
-    test_oracle_ablation_is_complete_on_distorted_cases()
-    test_joint_oracle_injects_the_true_k1()
-    test_joint_oracle_results_are_complete_on_distorted_cases()
+    test_known_k1_control_is_complete_on_distorted_cases()
+    test_joint_known_k1_injects_the_true_k1()
+    test_joint_known_k1_results_are_complete_on_distorted_cases()
     test_k1_magnitude_results_are_complete()
-    test_position_gauge_sensitivity_matches_paper()
+    test_position_reference_sensitivity_matches_paper()
     print("benchmark checks passed")
 
 

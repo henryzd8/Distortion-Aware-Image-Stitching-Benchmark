@@ -12,7 +12,7 @@ distortion.
 - `results/distortcorrect/` and `results/sequential/`: primary raw results.
 - `results/ablation_*/`: raw diagnostic results.
 - `results/comparison/`: primary summaries, including
-  `position_gauge_sensitivity.csv`.
+  `position_reference_sensitivity.csv`.
 - `results/ablation/`: combined ablation tables and workbook.
 - `figures/`: figures used in the paper.
 - `scripts/`: benchmark generation and experiment runners.
@@ -107,11 +107,11 @@ After rebuilding the benchmark inputs, run:
 python test_benchmark.py
 ```
 
-The paper's source-aligned workflow was reconstructed from version 1 of the
+The iterative workflow was reconstructed from version 1 of the
 [DistortCorrect Stitcher preprint](https://doi.org/10.1101/2024.10.28.620720).
-No versioned official software release was available when protocol
-`2026-08-11-rigorous-v12` was frozen, so this repository is a documented
-reimplementation rather than an execution of an official source commit.
+No versioned official software release was available when the benchmark design
+was finalized, so this repository is a documented reimplementation rather than
+an execution of an official source release.
 
 ## License and citation
 
