@@ -1,18 +1,16 @@
-"""Generate the five publication figures from completed result directories."""
 
-from __future__ import annotations
 
 import argparse
 import json
 from pathlib import Path
-from typing import Any
 
 import numpy as np
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
+from matplotlib.ticker import FixedLocator, FormatStrFormatter
 
-from analyze_results import (
+from analysis.analyze_results import (
     bootstrap_ci,
     check_complete,
     check_results,
@@ -28,29 +26,26 @@ COLORS = {
     "oracle": "#2ca02c",
 }
 LABELS = {
-    "joint": "Joint (paper-style)",
+    "joint": "Joint, iterative",
     "joint_np": "Joint, no pre-stitch",
-    "sequential": "Sequential (paper-matched)",
+    "sequential": "Sequential, one-shot",
     "sequential_np": "Sequential, no pre-stitch",
-    "oracle": "Oracle k1",
+    "oracle": "Oracle, true k1",
 }
 BOOT_SEED = 0
-Record = dict[str, Any]
 
 
-def med(rows: list[Record], metric: str) -> float:
-    """Return the finite median for one metric."""
+def med(rows, metric):
     vals = [r.get(metric) for r in rows if r["status"] == "ok"]
     vals = [v for v in vals if v is not None and np.isfinite(v)]
     return float(np.median(vals)) if vals else float("nan")
 
 
 def paired_by_case(
-    rows_a: list[Record],
-    rows_b: list[Record],
-    metric: str,
-) -> dict[str, tuple[float, float]]:
-    """Pair finite metric values by case name."""
+    rows_a,
+    rows_b,
+    metric,
+):
     out = {}
     for a in rows_a:
         if a["status"] != "ok":
@@ -68,13 +63,12 @@ def paired_by_case(
 
 
 def paired_ci(
-    rows_a: list[Record],
-    rows_b: list[Record],
-    method_a: str,
-    method_b: str,
-    metric: str,
-) -> tuple[float, float, float]:
-    """Return the paired median and bootstrap interval for one metric."""
+    rows_a,
+    rows_b,
+    method_a,
+    method_b,
+    metric,
+):
     # delta = rows_a - rows_b per case; negative favours rows_a for errors.
     deltas = paired_deltas(list(rows_a) + list(rows_b), method_a, method_b)
     rng = np.random.default_rng(BOOT_SEED)
@@ -82,11 +76,10 @@ def paired_ci(
 
 
 def fig1_primary(
-    rows_joint: list[Record],
-    rows_seq: list[Record],
-    out: Path,
-) -> None:
-    """Write the paired primary-effect figure."""
+    rows_joint,
+    rows_seq,
+    out,
+):
     fig, axes = plt.subplots(1, 2, figsize=(9.5, 4.2))
     for ax, metric, ylab in (
             (axes[0], "pos_rmse", "Position RMSE (px)"),
@@ -125,11 +118,10 @@ def fig1_primary(
 
 
 def fig2_feedback_dose(
-    feedback: list[list[Record]],
-    rows_joint: list[Record],
-    out: Path,
-) -> None:
-    """Write the feedback-iteration dose figure."""
+    feedback,
+    rows_joint,
+    out,
+):
     iters = [1, 2, 5, 10, 25]
     fig, axes = plt.subplots(1, 3, figsize=(12, 3.8))
     for ax, metric, ylab in (
@@ -159,28 +151,27 @@ def fig2_feedback_dose(
         ax.set_xticklabels([str(i) for i in iters], fontsize=8)
         ax.set_xlabel("Iterations")
         ax.set_ylabel(ylab)
+        label_format = "%.4f" if metric == "k1_err" else "%.2f"
         for x, y in zip(iters, meds):
-            ax.annotate("%.2f" % y, (x, y), textcoords="offset points",
+            ax.annotate(label_format % y, (x, y), textcoords="offset points",
                         xytext=(0, 6), ha="center", fontsize=6.5)
     fig.tight_layout()
     fig.savefig(out / "fig2_feedback_dose.png", dpi=300)
     plt.close(fig)
 
 
-def distorted(rows: list[Record]) -> list[Record]:
-    """Select nonzero-distortion records."""
+def distorted(rows):
     return [r for r in rows if abs(r["k1_true"]) > 1e-12]
 
 
 def fig3_prestitch(
-    rows_joint: list[Record],
-    rows_joint_np: list[Record],
-    rows_seq: list[Record],
-    rows_seq_np: list[Record],
-    rows_oracle: list[Record],
-    out: Path,
-) -> None:
-    """Write the pre-stitch configuration comparison figure."""
+    rows_joint,
+    rows_joint_np,
+    rows_seq,
+    rows_seq_np,
+    rows_oracle,
+    out,
+):
     groups = [
         ("joint", distorted(rows_joint)),
         ("joint_np", distorted(rows_joint_np)),
@@ -210,35 +201,37 @@ def fig3_prestitch(
 
 
 def fig4_accuracy_runtime(
-    groups: list[tuple[str, list[Record]]],
-    out: Path,
-) -> None:
-    """Write the accuracy-versus-runtime figure."""
-    fig, ax = plt.subplots(figsize=(6.5, 4.6))
+    groups,
+    out,
+):
+    fig, ax = plt.subplots(figsize=(7.8, 4.6))
     for name, rows in groups:
         rmse = [r.get("pos_rmse") for r in rows if r["status"] == "ok"]
         tm = [r.get("time_s") for r in rows if r["status"] == "ok"]
         rmse = [v for v in rmse if v is not None and np.isfinite(v)]
         tm = [v for v in tm if v is not None and np.isfinite(v)]
         ax.scatter(np.median(tm), np.median(rmse), s=70, color=COLORS[name],
-                   zorder=3, edgecolor="k", lw=0.5)
-        ax.annotate(LABELS[name], (np.median(tm), np.median(rmse)),
-                    textcoords="offset points", xytext=(8, 4), fontsize=8)
+                   zorder=3, edgecolor="k", lw=0.5, label=LABELS[name])
     ax.set_xscale("log")
+    ax.xaxis.set_major_locator(FixedLocator([30, 100, 300, 1000]))
+    ax.xaxis.set_major_formatter(FormatStrFormatter("%g"))
+    ax.minorticks_off()
     ax.set_xlabel("Median runtime (s)")
     ax.set_ylabel("Median position RMSE (px)")
     ax.grid(True, which="both", ls=":", alpha=0.4)
-    fig.tight_layout()
-    fig.savefig(out / "fig4_accuracy_runtime.png", dpi=300)
+    fig.subplots_adjust(right=0.70)
+    ax.legend(frameon=False, fontsize=8, loc="upper left",
+              bbox_to_anchor=(1.02, 1.0))
+    fig.savefig(out / "fig4_accuracy_runtime.png", dpi=300,
+                bbox_inches="tight")
     plt.close(fig)
 
 
 def fig5_signed_k1(
-    rows_joint: list[Record],
-    rows_seq: list[Record],
-    out: Path,
-) -> None:
-    """Write the signed distortion-calibration figure."""
+    rows_joint,
+    rows_seq,
+    out,
+):
     fig, ax = plt.subplots(figsize=(5.6, 5.0))
     for rows, name in ((rows_joint, "joint"), (rows_seq, "sequential")):
         est = [r.get("k1") for r in rows if r["status"] == "ok"]
@@ -261,11 +254,10 @@ def fig5_signed_k1(
 
 
 def validated_rows(
-    results_dir: Path,
-    manifest: dict[str, Any],
-    methods: tuple[str, ...],
-) -> list[Record]:
-    """Load one complete, provenance-consistent result directory."""
+    results_dir,
+    manifest,
+    methods,
+):
     rows = load_all(results_dir, manifest)
     check_complete(rows, manifest, methods)
     check_results(rows)
@@ -273,15 +265,13 @@ def validated_rows(
 
 
 def method_rows(
-    rows: list[Record],
-    method: str,
-) -> list[Record]:
-    """Select one method from an already validated result directory."""
+    rows,
+    method,
+):
     return [r for r in rows if r["method"] == method]
 
 
-def main() -> None:
-    """Load completed results and generate all publication figures."""
+def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--bench", type=Path, default=Path("benchmark"))
     parser.add_argument("--out", type=Path, default=Path("figures"))

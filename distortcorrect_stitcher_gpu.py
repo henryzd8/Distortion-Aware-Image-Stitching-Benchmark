@@ -1,9 +1,6 @@
-"""CPU stitching primitives with an optional CUDA execution adapter."""
 
-from __future__ import annotations
 
 from collections import namedtuple
-from typing import Any, Sequence
 
 import numpy as np
 from scipy.ndimage import map_coordinates
@@ -19,14 +16,13 @@ from tqdm import tqdm
 # Radial distortion model: r_d = r_u * (1 + k1*r_u^2 + k2*r_u^4 + k3*r_u^6)
 
 def radial_distortion_map(
-    coords: np.ndarray,
-    h: int,
-    w: int,
-    k1: float,
-    k2: float = 0.0,
-    k3: float = 0.0,
-) -> np.ndarray:
-    """Map undistorted pixel coordinates through the radial model."""
+    coords,
+    h,
+    w,
+    k1,
+    k2 = 0.0,
+    k3 = 0.0,
+):
     y_u, x_u = coords
     x_c = (x_u - w / 2.0) / (w / 2.0)
     y_c = (y_u - h / 2.0) / (h / 2.0)
@@ -46,14 +42,13 @@ def _saturate(arr, dtype):
 
 
 def undistort_image(
-    image: np.ndarray,
-    k1: float,
-    k2: float = 0.0,
-    k3: float = 0.0,
-    order: int = 3,
-    mode: str = "nearest",
-) -> np.ndarray:
-    """Correct one grayscale or channel-first image for radial distortion."""
+    image,
+    k1,
+    k2 = 0.0,
+    k3 = 0.0,
+    order = 3,
+    mode = "nearest",
+):
     h, w = image.shape[-2:]
     y_idx, x_idx = np.indices((h, w), dtype=np.float64)
     coords = np.stack((y_idx.ravel(), x_idx.ravel()))
@@ -76,12 +71,11 @@ def undistort_image(
 
 
 def undistort_tiles(
-    tiles: np.ndarray,
-    k1s: Sequence[float],
-    order: int = 3,
-    mode: str = "nearest",
-) -> np.ndarray:
-    """Apply one or more cumulative distortion corrections to tile data."""
+    tiles,
+    k1s,
+    order = 3,
+    mode = "nearest",
+):
     corrected = tiles.copy()
     for k1 in k1s:
         corrected = np.array([
@@ -93,8 +87,7 @@ def undistort_tiles(
 
 # NCC (normalized cross-correlation)
 
-def ncc(image1: np.ndarray, image2: np.ndarray) -> float:
-    """Return normalized cross-correlation, or zero for constant inputs."""
+def ncc(image1, image2):
     a = image1.ravel().astype(np.float64)
     b = image2.ravel().astype(np.float64)
     a_ms = a - a.mean()
@@ -108,14 +101,13 @@ def ncc(image1: np.ndarray, image2: np.ndarray) -> float:
 # Overlap geometry: bounding-box intersection of two same-sized tiles
 
 def find_overlap_coords(
-    y1: int,
-    x1: int,
-    y2: int,
-    x2: int,
-    h: int,
-    w: int,
-) -> tuple[Any, Any]:
-    """Return local overlap slices for two same-sized positioned tiles."""
+    y1,
+    x1,
+    y2,
+    x2,
+    h,
+    w,
+):
     ox_start = max(x1, x2)
     ox_end = min(x1 + w, x2 + w)
     oy_start = max(y1, y2)
@@ -182,16 +174,15 @@ def _normalize_overlap(ref, tar, sharpen):
 
 
 def cal_shift_ij(
-    i: int,
-    j: int,
-    tiles: np.ndarray,
-    positions0: np.ndarray,
-    h: int,
-    w: int,
-    gamma: float = 0.1,
-    sharpen: bool = True,
-) -> np.ndarray | None:
-    """Estimate a pairwise integer shift from the current tile overlap."""
+    i,
+    j,
+    tiles,
+    positions0,
+    h,
+    w,
+    gamma = 0.1,
+    sharpen = True,
+):
     positions = positions0.copy()
     pos_i = positions[i]
     pos_j = positions[j]
@@ -259,13 +250,12 @@ def _mi_align_cpu(ref, tar):
 
 
 def image2cat_kmeans(
-    I: np.ndarray,
-    k: int,
-    batch_size: int = 10000,
-    max_iter: int = 300,
-    random_seed: int = 1000,
-) -> np.ndarray:
-    """Quantize an image into integer MiniBatchKMeans labels."""
+    I,
+    k,
+    batch_size = 10000,
+    max_iter = 300,
+    random_seed = 1000,
+):
     # The benchmark-wide accelerated profile is explicit and provenance-tracked.
     # The author's 100/1000 profile remains available through explicit arguments
     # for limited source-faithful calibration runs.
@@ -490,19 +480,18 @@ def _integer_positions(positions, n_tiles):
 
 
 def estimate_k1_once(
-    tiles: np.ndarray,
-    positions: np.ndarray,
-    k1_bounds: tuple[float, float] = (-0.015, 0.015),
-    order: int = 3,
-    boundary_frac: float = 0.25,
-    boundary_px: int | None = None,
-    local_search: int = 5,
-    outlier_tiles: Sequence[int] | None = None,
-    k1_fixed: float = 0.0,
-    gamma: float = 1.0,
-    skip_diagonal: bool = True,
-) -> np.ndarray:
-    """Estimate a bounded distortion increment from overlap-boundary NCC."""
+    tiles,
+    positions,
+    k1_bounds = (-0.015, 0.015),
+    order = 3,
+    boundary_frac = 0.25,
+    boundary_px = None,
+    local_search = 5,
+    outlier_tiles = None,
+    k1_fixed = 0.0,
+    gamma = 1.0,
+    skip_diagonal = True,
+):
     # per-channel bounded search for the best k1 increment around
     # k1_fixed, damped by gamma (gamma=1, k1_fixed=0 = one-shot)
     arr = np.asarray(tiles)
@@ -554,12 +543,11 @@ def estimate_k1_once(
 
 
 def correct_tiles_once(
-    tiles: np.ndarray,
-    k1: Sequence[float] | np.ndarray,
-    order: int = 3,
-    mode: str = "nearest",
-) -> np.ndarray:
-    """Correct grayscale or multichannel tiles using supplied coefficients."""
+    tiles,
+    k1,
+    order = 3,
+    mode = "nearest",
+):
     arr = np.asarray(tiles)
     estimates = np.asarray(k1, dtype=float).reshape(-1)
 
@@ -584,14 +572,13 @@ def correct_tiles_once(
 # Graph construction & position optimization
 
 def construct_matrix_colors(
-    tiles: np.ndarray,
-    positions: np.ndarray,
-    gamma: float = 1.0,
-    ncc_threshold: float = 0.0,
-    sharpen: bool = True,
-    skip_diagonal: bool = True,
-) -> nx.Graph:
-    """Build a weighted overlap graph from the current tile layout."""
+    tiles,
+    positions,
+    gamma = 1.0,
+    ncc_threshold = 0.0,
+    sharpen = True,
+    skip_diagonal = True,
+):
     G = nx.Graph()
     num_tiles = len(tiles)
     h, w = tiles.shape[-2:]
@@ -638,16 +625,8 @@ def construct_matrix_colors(
 
 
 def extract_data_from_graph(
-    G: nx.Graph,
-) -> tuple[
-    int,
-    list[tuple[int, int]],
-    list[np.ndarray],
-    list[float],
-    dict[int, int],
-    dict[int, int],
-]:
-    """Extract pairwise shifts and node-index mappings from an overlap graph."""
+    G,
+):
     nodes = list(G.nodes())
     num_tiles = len(nodes)
 
@@ -669,10 +648,9 @@ def extract_data_from_graph(
 
 
 def optimize_shifts_with_graph(
-    G: nx.Graph,
-    positions: np.ndarray,
-) -> tuple[np.ndarray, dict[int, np.ndarray]]:
-    """Solve weighted graph constraints and return corrected positions."""
+    G,
+    positions,
+):
     # weighted least squares over the pairwise-shift graph
     num_tiles, pairs, shifts_ij, weights, node_to_idx, idx_to_node = \
         extract_data_from_graph(G)
@@ -743,15 +721,14 @@ _DEFAULT_GAMMA_SCHEDULE = [0.1] * 4 + [0.2] * 3 + [0.3] * 2 + \
 
 
 def pr_stitching(
-    tiles: np.ndarray,
-    positions: np.ndarray,
-    gamma_schedule: Sequence[float] | None = None,
-    ncc_threshold: float = 0.0,
-    sharpen: bool = True,
-    skip_diagonal: bool = True,
-    verbose: bool = False,
-) -> np.ndarray:
-    """Refine positions with a coarse-to-fine overlap-registration schedule."""
+    tiles,
+    positions,
+    gamma_schedule = None,
+    ncc_threshold = 0.0,
+    sharpen = True,
+    skip_diagonal = True,
+    verbose = False,
+):
     if gamma_schedule is None:
         gamma_schedule = _DEFAULT_GAMMA_SCHEDULE
 
@@ -772,16 +749,15 @@ def pr_stitching(
 # Boundary NCC cost function
 
 def cost_boundary_ncc(
-    k1: float,
-    tiles: np.ndarray,
-    positions: np.ndarray,
-    order: int = 3,
-    boundary_frac: float = 0.25,
-    boundary_px: int | None = None,
-    local_search: int = 5,
-    skip_diagonal: bool = True,
-) -> float:
-    """Score a candidate coefficient using boundary-strip NCC."""
+    k1,
+    tiles,
+    positions,
+    order = 3,
+    boundary_frac = 0.25,
+    boundary_px = None,
+    local_search = 5,
+    skip_diagonal = True,
+):
     tiles_corr = undistort_tiles(tiles, [k1], order=order)
 
     total_ncc = 0.0
@@ -879,27 +855,26 @@ def _local_ncc_max(ref, tar, local_search=5):
 # Joint optimization loop
 
 def compute_k1_recursive_colors(
-    tiles: np.ndarray,
-    positions: np.ndarray,
-    outlier_tiles: Sequence[int] | None = None,
-    k1_bounds: tuple[float, float] = (-0.005, 0.005),
-    gamma: float = 0.5,
-    n_iterations: int = 25,
-    k1_tol: float = 0.0,
-    order: int = 3,
-    ncc_threshold: float = 0.0,
-    sharpen: bool = True,
-    boundary_frac: float = 0.25,
-    boundary_px: int | None = None,
-    position_damping: float = 0.2,
-    local_search: int = 5,
-    update_order: str = "positions_first",
-    correction_mode: str = "pristine_cumulative",
-    skip_diagonal: bool = True,
-    oracle_k1: float | Sequence[float] | None = None,
-    verbose: bool = False,
-) -> tuple[np.ndarray, np.ndarray, np.ndarray, list[np.ndarray]]:
-    """Alternate graph-based position refinement and radial updates."""
+    tiles,
+    positions,
+    outlier_tiles = None,
+    k1_bounds = (-0.005, 0.005),
+    gamma = 0.5,
+    n_iterations = 25,
+    k1_tol = 0.0,
+    order = 3,
+    ncc_threshold = 0.0,
+    sharpen = True,
+    boundary_frac = 0.25,
+    boundary_px = None,
+    position_damping = 0.2,
+    local_search = 5,
+    update_order = "positions_first",
+    correction_mode = "pristine_cumulative",
+    skip_diagonal = True,
+    oracle_k1 = None,
+    verbose = False,
+):
     # positions_first: stitch -> estimate k1 -> re-correct (paper order).
     # distortion_first: estimate k1 -> correct -> stitch (stabilised).
     # k1_tol: stop once every increment stays below it for two iterations.
@@ -1026,8 +1001,7 @@ def compute_k1_recursive_colors(
 
 # Utilities
 
-def sharpen_tiles(tiles: np.ndarray) -> np.ndarray:
-    """Normalize and unsharp-mask each tile before registration."""
+def sharpen_tiles(tiles):
     out = np.copy(tiles).astype(np.float32)
     multichannel = out.ndim == 4
 
@@ -1051,11 +1025,10 @@ def sharpen_tiles(tiles: np.ndarray) -> np.ndarray:
 
 
 def assemble(
-    tiles: np.ndarray,
-    positions: np.ndarray,
-    border: int = 64,
-) -> np.ndarray:
-    """Paste corrected tiles into a non-blended local mosaic canvas."""
+    tiles,
+    positions,
+    border = 64,
+):
     h, w = tiles.shape[-2:]
     pos = positions.copy()
 
@@ -1097,28 +1070,27 @@ StitcherResult = namedtuple(
 
 
 class DistortCorrectStitcher:
-    """Iteratively alternate position refinement and distortion updates."""
 
     def __init__(
         self,
-        k1_bounds: tuple[float, float] = (-0.005, 0.005),
-        gamma: float = 0.5,
-        n_iterations: int = 25,
-        k1_tol: float = 0.0,
-        interpolation_order: int = 3,
-        pre_stitch_gamma_schedule: Sequence[float] | None = None,
-        ncc_threshold: float = 0.0,
-        sharpen: bool = False,
-        boundary_frac: float = 0.25,
-        boundary_px: int | None = None,
-        position_damping: float = 0.2,
-        local_search: int = 5,
-        update_order: str = "positions_first",
-        correction_mode: str = "pristine_cumulative",
-        border: int = 64,
-        skip_diagonal: bool = True,
-        oracle_k1: float | Sequence[float] | None = None,
-    ) -> None:
+        k1_bounds = (-0.005, 0.005),
+        gamma = 0.5,
+        n_iterations = 25,
+        k1_tol = 0.0,
+        interpolation_order = 3,
+        pre_stitch_gamma_schedule = None,
+        ncc_threshold = 0.0,
+        sharpen = False,
+        boundary_frac = 0.25,
+        boundary_px = None,
+        position_damping = 0.2,
+        local_search = 5,
+        update_order = "positions_first",
+        correction_mode = "pristine_cumulative",
+        border = 64,
+        skip_diagonal = True,
+        oracle_k1 = None,
+    ):
         self.k1_bounds = k1_bounds
         self.gamma = gamma
         self.n_iterations = n_iterations
@@ -1139,11 +1111,10 @@ class DistortCorrectStitcher:
 
     def pre_stitch(
         self,
-        tiles: np.ndarray,
-        positions: np.ndarray,
-        verbose: bool = False,
-    ) -> np.ndarray:
-        """Run the configured position-only warm-start schedule."""
+        tiles,
+        positions,
+        verbose = False,
+    ):
         return pr_stitching(
             tiles, positions,
             gamma_schedule=self.pre_stitch_gamma_schedule,
@@ -1155,12 +1126,11 @@ class DistortCorrectStitcher:
 
     def joint_optimize(
         self,
-        tiles: np.ndarray,
-        positions: np.ndarray,
-        outlier_tiles: Sequence[int] | None = None,
-        verbose: bool = False,
-    ) -> tuple[np.ndarray, np.ndarray, np.ndarray, list[np.ndarray]]:
-        """Run the configured alternating position/distortion updates."""
+        tiles,
+        positions,
+        outlier_tiles = None,
+        verbose = False,
+    ):
         return compute_k1_recursive_colors(
             tiles, positions,
             outlier_tiles=outlier_tiles,
@@ -1184,13 +1154,12 @@ class DistortCorrectStitcher:
 
     def run(
         self,
-        tiles: np.ndarray,
-        positions_ini: np.ndarray,
-        outlier_tiles: Sequence[int] | None = None,
-        do_sharpen: bool = True,
-        verbose: bool = False,
-    ) -> StitcherResult:
-        """Execute preprocessing, warm start, iterative optimization, and assembly."""
+        tiles,
+        positions_ini,
+        outlier_tiles = None,
+        do_sharpen = True,
+        verbose = False,
+    ):
         tiles_proc = tiles.copy()
 
         if do_sharpen:
@@ -1274,15 +1243,14 @@ def _gpu_grid(h, w, k1, k2, k3, device):
 
 
 def undistort_image_gpu(
-    image: np.ndarray,
-    k1: float,
-    k2: float = 0.0,
-    k3: float = 0.0,
-    order: int = 3,
-    mode: str = "nearest",
-    device: str | None = None,
-) -> np.ndarray:
-    """Correct one image with PyTorch grid sampling on CUDA."""
+    image,
+    k1,
+    k2 = 0.0,
+    k3 = 0.0,
+    order = 3,
+    mode = "nearest",
+    device = None,
+):
     import torch
     import torch.nn.functional as F
 
@@ -1312,13 +1280,12 @@ def undistort_image_gpu(
 
 
 def undistort_tiles_gpu(
-    tiles: np.ndarray,
-    k1s: Sequence[float],
-    order: int = 3,
-    mode: str = "nearest",
-    device: str | None = None,
-) -> np.ndarray:
-    """Batch-correct tiles with the CUDA warp backend."""
+    tiles,
+    k1s,
+    order = 3,
+    mode = "nearest",
+    device = None,
+):
     import torch
     import torch.nn.functional as F
 
@@ -1378,26 +1345,24 @@ def _mi_align_gpu(ref, tar):
 
 
 class DistortCorrectStitcherGPU(DistortCorrectStitcher):
-    """CUDA-backed joint stitcher using the shared CPU orchestration."""
 
     def __init__(
         self,
-        *args: Any,
-        device: str | None = None,
-        **kwargs: Any,
-    ) -> None:
+        *args,
+        device = None,
+        **kwargs,
+    ):
         self.device = str(_require_cuda(device))
         super().__init__(*args, **kwargs)
 
     def run(
         self,
-        tiles: np.ndarray,
-        positions_ini: np.ndarray,
-        outlier_tiles: Sequence[int] | None = None,
-        do_sharpen: bool = True,
-        verbose: bool = False,
-    ) -> StitcherResult:
-        """Run the joint pipeline with temporary CUDA primitive patches."""
+        tiles,
+        positions_ini,
+        outlier_tiles = None,
+        do_sharpen = True,
+        verbose = False,
+    ):
         # Shared graph/scoring code calls the patched GPU primitives.
         with _gpu_backend(self.device):
             return super().run(

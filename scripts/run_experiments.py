@@ -1,6 +1,4 @@
-"""Resumable batch runner for primary and ablation experiments."""
 
-from __future__ import annotations
 
 import os
 
@@ -12,16 +10,14 @@ import json
 import time
 from concurrent.futures import ProcessPoolExecutor, as_completed
 from pathlib import Path
-from typing import Any
 
 import numpy as np
 import tifffile
 
-_G: dict[str, Any] = {}
+_G = {}
 
 
-def check_manifest(bench: Path, manifest: dict[str, Any]) -> None:
-    """Validate manifest paths, case identities, and crop references."""
+def check_manifest(bench, manifest):
     cases = manifest.get("cases", [])
     crops = manifest.get("crops", [])
     if manifest.get("case_count") != len(cases):
@@ -50,23 +46,15 @@ def check_manifest(bench: Path, manifest: dict[str, Any]) -> None:
             raise FileNotFoundError(path)
 
 
-def joint_order(method: str, requested_order: str) -> str:
-    """Return the effective update order for a requested method."""
-    if method in ("joint_matched_no_prestitch", "joint_stabilized"):
-        return "distortion_first"
-    return requested_order
-
-
 def run_config(
-    protocol_version: str | None,
-    local_search: int,
-    joint_k1_tol: float,
-    joint_update_order: str | None,
-    device: str | None,
-    warp_backend: str | None,
-    mi_quantization: dict[str, Any] | None,
-) -> tuple[Any, ...]:
-    """Return the provenance fields that must match before a result is reused."""
+    protocol_version,
+    local_search,
+    joint_k1_tol,
+    joint_update_order,
+    device,
+    warp_backend,
+    mi_quantization,
+):
     return (
         protocol_version, int(local_search), float(joint_k1_tol),
         joint_update_order, device, warp_backend,
@@ -75,23 +63,17 @@ def run_config(
 
 
 def _init(
-    bench: str,
-    out: str,
-    local_search: int,
-    joint_k1_tol: float,
-    joint_update_order: str,
-    device: str,
-) -> None:
-    import run_final_experiment as rfe
+    bench,
+    out,
+    device,
+):
+    from scripts import run_final_experiment as rfe
 
     bench = Path(bench)
     manifest = json.loads((bench / "manifest.json").read_text("utf-8"))
     _G["rfe"] = rfe
     _G["bench"] = bench
     _G["out"] = Path(out)
-    _G["local_search"] = int(local_search)
-    _G["joint_k1_tol"] = float(joint_k1_tol)
-    _G["joint_update_order"] = joint_update_order
     _G["device"] = device
     _G["cases"] = {c["case"]: c for c in manifest["cases"]}
     _G["crops"] = {
@@ -100,20 +82,14 @@ def _init(
     }
 
 
-def _task(task: tuple[str, str]) -> tuple[str, str]:
-    """Execute one case-method task and persist a failure record if needed."""
+def _task(task):
     # Record a corrupt case without losing the rest of the batch. Failed
     # records are retried on the next run.
     case, method = task
-    effective_order = joint_order(
-        method, _G.get("joint_update_order"))
     try:
         _G["rfe"].process_case(
             _G["bench"], _G["cases"][case], _G["crops"], _G["out"],
-            [method], local_search=_G["local_search"],
-            joint_k1_tol=_G["joint_k1_tol"],
-            joint_update_order=_G["joint_update_order"],
-            device=_G["device"])
+            [method], device=_G["device"])
     except Exception as exc:
         rec = {"case": case, "method": method, "status": "failed",
                "error": f"{type(exc).__name__}: {exc}",
@@ -122,9 +98,9 @@ def _task(task: tuple[str, str]) -> tuple[str, str]:
                "warp_backend": (_G["rfe"].WARP_BACKEND
                                 if _G.get("device") == "cuda"
                                 else "scipy_spline"),
-               "ls": _G.get("local_search"),
-               "joint_k1_tol": _G.get("joint_k1_tol"),
-               "joint_update_order": effective_order,
+               "ls": _G["rfe"].LOCAL_SEARCH,
+               "joint_k1_tol": _G["rfe"].K1_TOL,
+               "joint_update_order": _G["rfe"].UPDATE_ORDER,
                "device": _G.get("device")}
         try:
             (_G["out"] / f"{case}__{method}.json").write_text(
@@ -134,9 +110,8 @@ def _task(task: tuple[str, str]) -> tuple[str, str]:
     return case, method
 
 
-def main() -> None:
-    """Parse runner options, validate provenance, and execute pending tasks."""
-    import run_final_experiment as rfe
+def main():
+    from scripts import run_final_experiment as rfe
 
     ap = argparse.ArgumentParser()
     ap.add_argument("--bench", type=Path, required=True)
@@ -145,11 +120,6 @@ def main() -> None:
     ap.add_argument("--methods", type=str,
                     default=",".join(rfe.PRIMARY_METHODS))
     ap.add_argument("--cases", type=str, default="all")
-    ap.add_argument("--local-search", type=int, default=0)
-    ap.add_argument("--joint-k1-tol", type=float, default=rfe.K1_TOL)
-    ap.add_argument("--joint-update-order",
-                    choices=("positions_first", "distortion_first"),
-                    default="positions_first")
     ap.add_argument("--device", choices=("auto", "cpu", "cuda"),
                     default="auto",
                     help="GPU uses one worker because CUDA backend patching is process-global")
@@ -190,8 +160,6 @@ def main() -> None:
     tasks = []
     for meta in metas:
         for method in methods:
-            effective_order = joint_order(
-                method, args.joint_update_order)
             jp = args.out / f"{meta['case']}__{method}.json"
             if jp.exists():
                 old = json.loads(jp.read_text("utf-8"))
@@ -206,8 +174,8 @@ def main() -> None:
                                     if args.device == "cuda"
                                     else "scipy_spline")
                     new_cfg = run_config(
-                        rfe.PROTOCOL_VERSION, args.local_search,
-                        args.joint_k1_tol, effective_order, args.device,
+                        rfe.PROTOCOL_VERSION, rfe.LOCAL_SEARCH,
+                        rfe.K1_TOL, rfe.UPDATE_ORDER, args.device,
                         warp_backend, rfe.MI_QUANTIZATION)
                     if old_cfg != new_cfg:
                         raise RuntimeError(
@@ -232,8 +200,7 @@ def main() -> None:
     done = 0
     with ProcessPoolExecutor(max_workers=args.workers, initializer=_init,
                              initargs=(str(args.bench), str(args.out),
-                                       args.local_search, args.joint_k1_tol,
-                                       args.joint_update_order, args.device)) as ex:
+                                       args.device)) as ex:
         futs = [ex.submit(_task, t) for t in tasks]
         for fut in as_completed(futs):
             case, method = fut.result()

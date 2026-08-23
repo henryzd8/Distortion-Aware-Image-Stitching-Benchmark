@@ -1,11 +1,8 @@
-"""Generate deterministic tiled benchmarks with known geometry and distortion."""
 
-from __future__ import annotations
 
 import argparse
 import json
 from pathlib import Path
-from typing import Any, Sequence
 
 import numpy as np
 import tifffile
@@ -23,12 +20,11 @@ DEFAULT_SEEDS = (2026, 2027)
 
 
 def apply_radial_distortion(
-    image: np.ndarray,
-    k1: float,
-    k2: float = 0.0,
-    order: int = 1,
-) -> np.ndarray:
-    """Apply the tile-centred radial distortion model to one image."""
+    image,
+    k1,
+    k2 = 0.0,
+    order = 1,
+):
     image = np.asarray(image)
     h, w = image.shape[-2:]
     y_idx, x_idx = np.indices((h, w), dtype=np.float64)
@@ -51,13 +47,12 @@ def apply_radial_distortion(
 
 
 def read_window(
-    path: Path,
-    x: int,
-    y: int,
-    width: int,
-    height: int,
-) -> np.ndarray:
-    """Read and validate a bounded window from a YX TIFF image."""
+    path,
+    x,
+    y,
+    width,
+    height,
+):
     with tifffile.TiffFile(path) as tif:
         series = tif.series[0]
         if series.axes != "YX":
@@ -77,13 +72,12 @@ def read_window(
 
 
 def case_name(
-    k1: float,
-    noise: int,
-    crop_id: int,
-    seed: int,
-    k2: float = 0.0,
-) -> str:
-    """Build the stable filename stem for one benchmark condition."""
+    k1,
+    noise,
+    crop_id,
+    seed,
+    k2 = 0.0,
+):
     k = f"k1_{k1:+.4f}_noise_{noise:02d}".replace("+", "p").replace("-", "m")
     if abs(k2) > 1e-15:
         q = f"_k2_{k2:+.4f}".replace("+", "p").replace("-", "m")
@@ -91,26 +85,24 @@ def case_name(
     return f"c{crop_id}_s{seed}_{k}"
 
 
-def position_case_seed(crop_id: int, seed: int, noise: int) -> int:
-    """Return the reproducible seed for a crop, replicate, and noise level."""
+def position_case_seed(crop_id, seed, noise):
     return int(seed + 1_000_003 * crop_id + 1009 * noise)
 
 
 def generate_benchmark(
-    source: Path,
-    output: Path,
-    grid: int = 3,
-    tile_size: int = 1024,
-    overlap: float = 0.15,
-    crops: Sequence[tuple[int, int]] = DEFAULT_CROPS,
-    seeds: Sequence[int] = DEFAULT_SEEDS,
-    k1_values: Sequence[float] = DEFAULT_K1,
-    k2_values: Sequence[float] = (0.0,),
-    noise_values: Sequence[int] = DEFAULT_NOISE,
-    interp_order: int = 5,
-    crop_size: int = 6144,
-) -> dict[str, Any]:
-    """Write crop images, case NPZ files, and the corresponding manifest."""
+    source,
+    output,
+    grid = 3,
+    tile_size = 1024,
+    overlap = 0.15,
+    crops = DEFAULT_CROPS,
+    seeds = DEFAULT_SEEDS,
+    k1_values = DEFAULT_K1,
+    k2_values = (0.0,),
+    noise_values = DEFAULT_NOISE,
+    interp_order = 5,
+    crop_size = 6144,
+):
     if output.exists() and any(output.iterdir()):
         raise FileExistsError(f"output directory is not empty: {output}")
     output.mkdir(parents=True, exist_ok=True)
@@ -250,8 +242,7 @@ def generate_benchmark(
     return metadata
 
 
-def _parse_pairs(text: str) -> list[tuple[int, int]]:
-    """Parse semicolon-separated integer coordinate pairs."""
+def _parse_pairs(text):
     out = []
     for part in text.split(";"):
         x, y = (int(v) for v in part.split(","))
@@ -259,8 +250,7 @@ def _parse_pairs(text: str) -> list[tuple[int, int]]:
     return out
 
 
-def main() -> None:
-    """Parse CLI options and generate the requested benchmark."""
+def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--source", type=Path, default=Path(DEFAULT_SOURCE))
     parser.add_argument("--output", type=Path, required=True)

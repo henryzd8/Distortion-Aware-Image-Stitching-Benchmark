@@ -1,17 +1,14 @@
-"""Validate, summarize, and compare completed benchmark result records."""
 
-from __future__ import annotations
 
 import argparse
 from collections import Counter
 import csv
 import json
 from pathlib import Path
-from typing import Any
 
 import numpy as np
 
-from run_final_experiment import METHODS, PRIMARY_METHODS
+from scripts.run_final_experiment import METHODS, PRIMARY_METHODS
 
 ERROR_METRICS = ("k1_err", "k1_signed", "pos_rmse", "pos_mae", "pos_max",
                  "seam_true", "seam_est")
@@ -22,22 +19,9 @@ QUALITY_METRICS = ("psnr", "ssim", "ncc", "mse",
 ALL_METRICS = ERROR_METRICS + QUALITY_METRICS + ("time_s", "iterations")
 EXTRA_COLUMNS = ("pre_rmse", "pre_mae", "at_bound")
 COMPARISONS = {
-    "joint-matched - sequential": ("joint_matched", "sequential_matched"),
-    "paper-style - sequential": ("dcs_paper_style", "sequential_matched"),
-    "paper-style - paper-matched sequential": (
+    "joint iterative - sequential one-shot": (
         "dcs_paper_style", "sequential_paper_matched"),
-    "joint-matched - paper-style": ("joint_matched", "dcs_paper_style"),
-    "adaptive-multistart - sequential": (
-        "adaptive_multistart", "sequential_matched"),
-    "adaptive-multistart - paper-style": (
-        "adaptive_multistart", "dcs_paper_style"),
-    "stabilized-joint - adaptive-multistart": (
-        "joint_stabilized", "adaptive_multistart"),
-    "stabilized-joint - sequential(no-pre)": (
-        "joint_stabilized", "sequential_matched_no_prestitch"),
-    "joint(no-pre) - sequential(no-pre)": (
-        "joint_matched_no_prestitch", "sequential_matched_no_prestitch"),
-    "paper-style no-pre - sequential no-pre": (
+    "joint no-pre - sequential no-pre": (
         "dcs_paper_no_prestitch", "sequential_paper_no_prestitch"),
     "1 iteration - 25 iterations": (
         "dcs_paper_iter_1", "dcs_paper_style"),
@@ -53,15 +37,15 @@ COMPARISONS = {
         "sequential_paper_bound_020", "sequential_paper_matched"),
     "oracle k1 - sequential": (
         "oracle_k1_paper", "sequential_paper_matched"),
+    "joint known k1 - joint iterative": (
+        "dcs_paper_joint_oracle", "dcs_paper_style"),
 }
 
 N_BOOT = 10000
 SEED = 0
-Record = dict[str, Any]
 
 
-def load_all(results_dir: Path, manifest: dict[str, Any]) -> list[Record]:
-    """Load JSON records and attach condition metadata from a manifest."""
+def load_all(results_dir, manifest):
     cases = {}
     for meta in manifest["cases"]:
         cases[meta["case"]] = meta
@@ -80,8 +64,7 @@ def load_all(results_dir: Path, manifest: dict[str, Any]) -> list[Record]:
     return rows
 
 
-def check_results(rows: list[Record]) -> None:
-    """Reject mixed or missing result provenance."""
+def check_results(rows):
     protocols = {r.get("protocol_version") for r in rows}
     quantizers = {json.dumps(r.get("mi_quantization"), sort_keys=True)
                   for r in rows}
@@ -98,12 +81,11 @@ def check_results(rows: list[Record]) -> None:
 
 
 def check_complete(
-    rows: list[Record],
-    manifest: dict[str, Any],
-    methods: tuple[str, ...] | list[str],
-    allow_incomplete: bool = False,
-) -> list[tuple[str, str]]:
-    """Check the expected case-method Cartesian product."""
+    rows,
+    manifest,
+    methods,
+    allow_incomplete = False,
+):
     expected = {(c["case"], m) for c in manifest["cases"] for m in methods}
     found = [(r["case"], r["method"]) for r in rows]
     duplicates = sorted(pair for pair, count in Counter(found).items()
@@ -126,11 +108,10 @@ def check_complete(
 
 
 def paired_deltas(
-    rows: list[Record],
-    method_a: str,
-    method_b: str,
-) -> dict[str, Record]:
-    """Return per-case metric differences for two paired methods."""
+    rows,
+    method_a,
+    method_b,
+):
     by_case = {}
     for r in rows:
         if r["status"] != "ok":
@@ -162,12 +143,11 @@ def paired_deltas(
 
 
 def bootstrap_ci(
-    deltas: dict[str, Record],
-    metric: str,
-    rng: np.random.Generator,
-    n_boot: int = N_BOOT,
-) -> tuple[float, float, float]:
-    """Compute a median and content-block percentile bootstrap interval."""
+    deltas,
+    metric,
+    rng,
+    n_boot = N_BOOT,
+):
     # Content-block bootstrap: simulated stage-noise seeds are repeated
     # measurements nested within a crop, not independent microscopy content.
     cases = [c for c in deltas
@@ -192,10 +172,9 @@ def bootstrap_ci(
 
 
 def failure_counts(
-    rows: list[Record],
-    methods: tuple[str, ...] | list[str],
-) -> dict[str, tuple[int, int]]:
-    """Count failed and total records for each requested method."""
+    rows,
+    methods,
+):
     out = {}
     for m in methods:
         rs = [r for r in rows if r["method"] == m]
@@ -203,8 +182,34 @@ def failure_counts(
     return out
 
 
-def main() -> None:
-    """Run validation, summaries, paired statistics, and optional plots."""
+def position_gauge_rows(rows, manifest, methods):
+    cases = {case["case"]: case for case in manifest["cases"]}
+    out = []
+    for method in methods:
+        method_rows = [r for r in rows
+                       if r["method"] == method and r["status"] == "ok"]
+        if not method_rows:
+            continue
+        n_tiles = len(cases[method_rows[0]["case"]]["positions_true"])
+        by_gauge = {f"tile_{i}": [] for i in range(n_tiles)}
+        by_gauge["optimal_translation"] = []
+        for row in method_rows:
+            estimated = np.asarray(row["positions"], dtype=float)
+            true = np.asarray(cases[row["case"]]["positions_true"], dtype=float)
+            for i in range(n_tiles):
+                error = ((estimated - estimated[i]) - (true - true[i]))
+                by_gauge[f"tile_{i}"].append(
+                    float(np.sqrt(np.mean(np.sum(error ** 2, axis=1)))))
+            residual = estimated - true
+            residual -= residual.mean(axis=0)
+            by_gauge["optimal_translation"].append(
+                float(np.sqrt(np.mean(np.sum(residual ** 2, axis=1)))))
+        for gauge, values in by_gauge.items():
+            out.append([method, gauge, len(values), float(np.median(values))])
+    return out
+
+
+def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--bench", type=Path, required=True)
     parser.add_argument("--results", type=Path, required=True)
@@ -212,7 +217,6 @@ def main() -> None:
                         help="additional result directory for paired reference arms")
     parser.add_argument("--out", type=Path,
                         help="directory for summaries and figures; defaults to --results")
-    parser.add_argument("--plot", action="store_true")
     parser.add_argument("--boot", type=int, default=N_BOOT)
     parser.add_argument("--methods", default=",".join(PRIMARY_METHODS))
     parser.add_argument("--cases", default="all",
@@ -344,53 +348,12 @@ def main() -> None:
                          "median_k1_error", "median_position_rmse"])
         writer.writerows(condition_rows)
 
-    if args.plot:
-        try:
-            import matplotlib
-            matplotlib.use("Agg")
-            import matplotlib.pyplot as plt
-        except ImportError:
-            print("matplotlib not available; skipping plots")
-            return
-        plot_pairs = []
-        for label, pair in comparisons.items():
-            deltas = paired_deltas(
-                [r for r in rows if abs(r["k2_true"]) < 1e-15], *pair)
-            if deltas:
-                plot_pairs.append((label, pair))
-            if len(plot_pairs) == 2:
-                break
-        if not plot_pairs:
-            print("no requested method pair is available; skipping plots")
-            return
-        fig, axes = plt.subplots(2, len(plot_pairs), figsize=(11, 7),
-                                 squeeze=False)
-        for col, (label, pair) in enumerate(plot_pairs):
-            deltas = paired_deltas(
-                [r for r in rows if abs(r["k2_true"]) < 1e-15], *pair)
-            noises = sorted({deltas[c]["noise"] for c in deltas})
-            for row, metric in enumerate(("pos_rmse", "k1_err")):
-                meds, los, his = [], [], []
-                for noise in noises:
-                    subset = {case: deltas[case] for case in deltas
-                              if deltas[case]["noise"] == noise}
-                    med, lo, hi = bootstrap_ci(
-                        subset, metric, np.random.default_rng(SEED), args.boot)
-                    meds.append(med)
-                    los.append(lo)
-                    his.append(hi)
-                ax = axes[row, col]
-                yerr = [np.abs(np.array(meds) - np.array(los)),
-                        np.abs(np.array(his) - np.array(meds))]
-                ax.errorbar(noises, meds, yerr=yerr, marker="o", capsize=3)
-                ax.axhline(0, color="k", lw=0.8, ls=":")
-                ax.set_title(label)
-                ax.set_xlabel("position noise a (px)")
-                ax.set_ylabel(f"delta {metric}")
-        fig.tight_layout()
-        fig.savefig(args.out / "primary_effects.png", dpi=150)
-        print("saved primary_effects.png")
-
+    gauge_rows = position_gauge_rows(rows, manifest, methods)
+    with (args.out / "position_gauge_sensitivity.csv").open(
+            "w", newline="") as f:
+        writer = csv.writer(f)
+        writer.writerow(["method", "gauge", "n", "median_position_rmse"])
+        writer.writerows(gauge_rows)
 
 if __name__ == "__main__":
     main()

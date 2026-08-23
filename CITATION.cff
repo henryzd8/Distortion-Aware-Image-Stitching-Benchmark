@@ -1,0 +1,17 @@
+cff-version: 1.2.0
+message: "If you use this benchmark, please cite this software and the accompanying paper."
+title: "Distortion-Aware Stitching Benchmark"
+type: software
+authors:
+  - family-names: Deng
+    given-names: Henry
+repository-code: "https://github.com/henryzd8/Distortion-Aware-Image-Stitching-Benchmark"
+url: "https://github.com/henryzd8/Distortion-Aware-Image-Stitching-Benchmark"
+version: 1.0.0
+date-released: 2026-08-23
+license: MIT
+keywords:
+  - microscopy
+  - image stitching
+  - radial distortion
+  - MERFISH

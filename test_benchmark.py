@@ -1,41 +1,34 @@
-"""Regression and completeness checks for the submitted benchmark."""
 
-from __future__ import annotations
 
 import json
 from pathlib import Path
-from typing import Any, Callable
 
 import numpy as np
 
-from analyze_results import (
+from analysis.analyze_results import (
     check_complete,
     check_results,
     load_all,
     paired_deltas,
+    position_gauge_rows,
 )
 from distortcorrect_stitcher_gpu import (
     DistortCorrectStitcher,
     DistortCorrectStitcherGPU,
 )
-from run_experiments import check_manifest
+from scripts.run_experiments import check_manifest
 from sequential_stitcher_gpu import SequentialStitcher, SequentialStitcherGPU
 
 
 ROOT = Path(__file__).resolve().parent
-Record = dict[str, Any]
-Manifest = dict[str, Any]
-CaseFilter = Callable[[dict[str, Any]], bool]
 
 
-def test_cpu_and_cuda_classes_are_distinct() -> None:
-    """Ensure CPU and CUDA adapters remain separate classes."""
+def test_cpu_and_cuda_classes_are_distinct():
     assert DistortCorrectStitcher is not DistortCorrectStitcherGPU
     assert SequentialStitcher is not SequentialStitcherGPU
 
 
-def test_cpu_sequential_pipeline_runs() -> None:
-    """Run a small CPU smoke test through the sequential pipeline."""
+def test_cpu_sequential_pipeline_runs():
     rng = np.random.default_rng(7)
     source = rng.random((64, 96), dtype=np.float32)
     tiles = np.stack((source[:, :64], source[:, 32:96]))
@@ -52,8 +45,7 @@ def test_cpu_sequential_pipeline_runs() -> None:
     assert result.mosaic.ndim == 2
 
 
-def _manifest_for(manifest: Manifest, cases: set[str]) -> Manifest:
-    """Return a manifest containing only the requested case names."""
+def _manifest_for(manifest, cases):
     manifest = dict(manifest)
     manifest["cases"] = [c for c in manifest["cases"] if c["case"] in cases]
     manifest["case_count"] = len(manifest["cases"])
@@ -61,12 +53,11 @@ def _manifest_for(manifest: Manifest, cases: set[str]) -> Manifest:
 
 
 def _check_dir(
-    manifest: Manifest,
-    rel_dir: str,
-    methods: tuple[str, ...],
-    case_filter: CaseFilter | None = None,
-) -> list[Record]:
-    """Validate one result directory against the expected method set."""
+    manifest,
+    rel_dir,
+    methods,
+    case_filter = None,
+):
     cases = [c for c in manifest["cases"]]
     if case_filter is not None:
         cases = [c for c in cases if case_filter(c)]
@@ -78,8 +69,7 @@ def _check_dir(
     return rows
 
 
-def test_primary_results_are_complete_and_paired() -> None:
-    """Check the primary joint/sequential result pairing."""
+def test_primary_results_are_complete_and_paired():
     manifest = json.loads((ROOT / "benchmark" / "manifest.json").read_text())
     check_manifest(ROOT / "benchmark", manifest)
     methods = ("dcs_paper_style", "sequential_paper_matched")
@@ -91,8 +81,7 @@ def test_primary_results_are_complete_and_paired() -> None:
     assert len(deltas) == manifest["case_count"]
 
 
-def test_primary_result_filenames_match_batch_runner() -> None:
-    """Ensure persisted primary files can be reused by the resumable runner."""
+def test_primary_result_filenames_match_batch_runner():
     manifest = json.loads((ROOT / "benchmark" / "manifest.json").read_text())
     expected = {case["case"] for case in manifest["cases"]}
     for directory, method in (
@@ -108,8 +97,7 @@ def test_primary_result_filenames_match_batch_runner() -> None:
         }
 
 
-def test_result_filenames_match_record_identity() -> None:
-    """Ensure every raw result filename is resumable and self-identifying."""
+def test_result_filenames_match_record_identity():
     directories = (
         "results/distortcorrect", "results/sequential",
         "results/ablation_feedback", "results/ablation_prestitch",
@@ -124,8 +112,7 @@ def test_result_filenames_match_record_identity() -> None:
             )
 
 
-def test_feedback_ablation_is_complete() -> None:
-    """Check all feedback iteration arms across the primary cases."""
+def test_feedback_ablation_is_complete():
     manifest = json.loads((ROOT / "benchmark" / "manifest.json").read_text())
     methods = ("dcs_paper_iter_1", "dcs_paper_iter_2",
                "dcs_paper_iter_5", "dcs_paper_iter_10")
@@ -133,16 +120,14 @@ def test_feedback_ablation_is_complete() -> None:
     assert len(rows) == manifest["case_count"] * len(methods)
 
 
-def test_prestitch_ablation_is_complete() -> None:
-    """Check both no-pre-stitch diagnostic arms."""
+def test_prestitch_ablation_is_complete():
     manifest = json.loads((ROOT / "benchmark" / "manifest.json").read_text())
     methods = ("dcs_paper_no_prestitch", "sequential_paper_no_prestitch")
     rows = _check_dir(manifest, "results/ablation_prestitch", methods)
     assert len(rows) == manifest["case_count"] * len(methods)
 
 
-def test_search_ablation_is_complete_on_distorted_cases() -> None:
-    """Check search-range arms on nonzero-distortion cases."""
+def test_search_ablation_is_complete_on_distorted_cases():
     manifest = json.loads((ROOT / "benchmark" / "manifest.json").read_text())
     methods = ("sequential_paper_bound_010", "sequential_paper_bound_020")
     rows = _check_dir(manifest, "results/ablation_search", methods,
@@ -150,8 +135,7 @@ def test_search_ablation_is_complete_on_distorted_cases() -> None:
     assert len(rows) == 24 * len(methods)
 
 
-def test_oracle_ablation_is_complete_on_distorted_cases() -> None:
-    """Check the known-coefficient sequential diagnostic."""
+def test_oracle_ablation_is_complete_on_distorted_cases():
     manifest = json.loads((ROOT / "benchmark" / "manifest.json").read_text())
     methods = ("oracle_k1_paper",)
     rows = _check_dir(manifest, "results/ablation_oracle", methods,
@@ -159,8 +143,7 @@ def test_oracle_ablation_is_complete_on_distorted_cases() -> None:
     assert len(rows) == 24
 
 
-def test_joint_oracle_injects_the_true_k1() -> None:
-    """Check that the joint known-coefficient control reaches its target."""
+def test_joint_oracle_injects_the_true_k1():
     # The oracle control must drive the cumulative correction to the injected
     # coefficient regardless of the search, without changing the loop shape.
     rng = np.random.default_rng(7)
@@ -182,8 +165,7 @@ def test_joint_oracle_injects_the_true_k1() -> None:
     assert result.k1_history[0][0] == 0.004  # full residual on the first step
 
 
-def test_joint_oracle_results_are_complete_on_distorted_cases() -> None:
-    """Check the persisted joint known-coefficient result directory."""
+def test_joint_oracle_results_are_complete_on_distorted_cases():
     manifest = json.loads((ROOT / "benchmark" / "manifest.json").read_text())
     methods = ("dcs_paper_joint_oracle",)
     rows = _check_dir(
@@ -195,8 +177,7 @@ def test_joint_oracle_results_are_complete_on_distorted_cases() -> None:
     assert len(rows) == 24
 
 
-def test_k1_magnitude_results_are_complete() -> None:
-    """Check all methods in the lower-magnitude benchmark."""
+def test_k1_magnitude_results_are_complete():
     bench = ROOT / "benchmark_k1_magnitude"
     manifest = json.loads((bench / "manifest.json").read_text())
     check_manifest(bench, manifest)
@@ -211,8 +192,31 @@ def test_k1_magnitude_results_are_complete() -> None:
     assert len(rows) == manifest["case_count"] * len(methods)
 
 
-def main() -> None:
-    """Run the benchmark checks without requiring a test runner."""
+def test_position_gauge_sensitivity_matches_paper():
+    manifest = json.loads((ROOT / "benchmark" / "manifest.json").read_text())
+    methods = ("dcs_paper_style", "sequential_paper_matched")
+    rows = load_all(ROOT / "results/distortcorrect", manifest)
+    rows += load_all(ROOT / "results/sequential", manifest)
+    values = position_gauge_rows(rows, manifest, methods)
+    by_method = {
+        method: {row[1]: row[3] for row in values if row[0] == method}
+        for method in methods
+    }
+    joint_refs = [v for k, v in by_method[methods[0]].items()
+                  if k.startswith("tile_")]
+    seq_refs = [v for k, v in by_method[methods[1]].items()
+                if k.startswith("tile_")]
+    assert np.allclose([min(joint_refs), max(joint_refs)], [3.51, 5.57],
+                       atol=0.01)
+    assert np.allclose([min(seq_refs), max(seq_refs)], [5.75, 9.20],
+                       atol=0.01)
+    assert np.isclose(by_method[methods[0]]["optimal_translation"], 3.50,
+                      atol=0.01)
+    assert np.isclose(by_method[methods[1]]["optimal_translation"], 5.74,
+                      atol=0.01)
+
+
+def main():
     test_cpu_and_cuda_classes_are_distinct()
     test_cpu_sequential_pipeline_runs()
     test_primary_results_are_complete_and_paired()
@@ -225,6 +229,7 @@ def main() -> None:
     test_joint_oracle_injects_the_true_k1()
     test_joint_oracle_results_are_complete_on_distorted_cases()
     test_k1_magnitude_results_are_complete()
+    test_position_gauge_sensitivity_matches_paper()
     print("benchmark checks passed")
 
 

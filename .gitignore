@@ -1,5 +1,7 @@
 __pycache__/
 *.py[cod]
+.pytest_cache/
+.f*buff/
 .~lock.*#
 
 benchmark/cases/
@@ -7,3 +9,5 @@ benchmark/source_crop_*.tif
 benchmark_k1_magnitude/cases/
 benchmark_k1_magnitude/source_crop_*.tif
 results/dry_run_check/
+results/repro_check/
+/PAPER_REVIEW_SYNTHESIS.md

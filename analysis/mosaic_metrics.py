@@ -1,8 +1,5 @@
-"""Full-reference mosaic and seam metrics for the benchmark."""
 
-from __future__ import annotations
 
-from typing import Sequence
 
 import numpy as np
 from skimage.metrics import structural_similarity
@@ -13,11 +10,10 @@ DATA_RANGE = 65535.0  # uint16 tiles
 
 
 def assemble_exact(
-    tiles: np.ndarray,
-    positions: np.ndarray,
-    border: int = 64,
-) -> tuple[np.ndarray, np.ndarray]:
-    """Paste tiles in their local coordinate frame and average overlaps."""
+    tiles,
+    positions,
+    border = 64,
+):
     tiles = np.asarray(tiles)
     if tiles.ndim != 3:
         raise ValueError("assemble_exact expects single-channel tiles (t, y, x)")
@@ -43,12 +39,11 @@ def assemble_exact(
 
 
 def assemble_on_reference(
-    tiles: np.ndarray,
-    positions: np.ndarray,
-    output_shape: Sequence[int],
-    border: int = 64,
-) -> tuple[np.ndarray, np.ndarray]:
-    """Paste tiles into a fixed source frame and return coverage."""
+    tiles,
+    positions,
+    output_shape,
+    border = 64,
+):
     tiles = np.asarray(tiles)
     if tiles.ndim != 3:
         raise ValueError("assemble_on_reference expects (tile, y, x) data")
@@ -74,12 +69,11 @@ def assemble_on_reference(
 
 
 def _masked_ssim(
-    gt: np.ndarray,
-    mosaic: np.ndarray,
-    valid: np.ndarray,
-    data_range: float,
-) -> float:
-    """Average SSIM over windows fully contained in the valid mask."""
+    gt,
+    mosaic,
+    valid,
+    data_range,
+):
     from scipy.ndimage import uniform_filter
 
     ssim_map = structural_similarity(
@@ -93,13 +87,12 @@ def _masked_ssim(
 
 
 def metrics_vs_source(
-    tiles_corrected: np.ndarray,
-    positions: np.ndarray,
-    source_crop: np.ndarray,
-    border: int = 64,
-    evaluation_positions: np.ndarray | None = None,
-) -> dict[str, float]:
-    """Calculate image-quality metrics against a source crop."""
+    tiles_corrected,
+    positions,
+    source_crop,
+    border = 64,
+    evaluation_positions = None,
+):
     tiles_corrected = np.asarray(tiles_corrected)
     src = np.asarray(source_crop)
     mosaic, covered = assemble_on_reference(
@@ -141,12 +134,11 @@ def metrics_vs_source(
 
 
 def seam_error(
-    tiles: np.ndarray,
-    positions: np.ndarray,
-    border: int = 64,
-    adjacent_only: bool = True,
-) -> float:
-    """Measure normalized absolute intensity mismatch across tile seams."""
+    tiles,
+    positions,
+    border = 64,
+    adjacent_only = True,
+):
     tiles = np.asarray(tiles)
     if tiles.ndim != 3:
         raise ValueError("seam_error expects single-channel tiles (t, y, x)")

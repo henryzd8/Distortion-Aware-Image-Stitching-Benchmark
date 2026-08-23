@@ -1,9 +1,11 @@
-numpy
-scipy
-networkx
-scikit-image
-scikit-learn
-tifffile
-tqdm
-matplotlib
-torch
+--extra-index-url https://download.pytorch.org/whl/cu126
+numpy==2.4.4
+scipy==1.18.0
+networkx==3.6.1
+scikit-image==0.26.0
+scikit-learn==1.9.0
+tifffile==2026.7.31
+tqdm==4.70.0
+matplotlib==3.11.1
+Pillow==12.2.0
+torch==2.13.0+cu126

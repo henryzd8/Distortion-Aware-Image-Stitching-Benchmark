@@ -1,6 +1,4 @@
-"""Create clean CSV and multi-sheet Excel exports for completed ablations."""
 
-from __future__ import annotations
 
 import argparse
 import csv
@@ -8,11 +6,10 @@ import json
 import math
 from pathlib import Path
 from string import ascii_uppercase
-from typing import Any, Sequence
 from zipfile import ZIP_DEFLATED, ZipFile
 from xml.sax.saxutils import escape
 
-from analyze_results import (
+from analysis.analyze_results import (
     ALL_METRICS,
     EXTRA_COLUMNS,
     check_complete,
@@ -36,7 +33,6 @@ CSV_COLUMNS = ("ablation",) + SUMMARY_COLUMNS
 # The compact exports keep the measurements needed for comparing accuracy,
 # image quality, and runtime while omitting provenance and secondary setup
 # fields.  The detailed combined CSV above retains the other result metrics.
-Record = dict[str, Any]
 
 READABLE_COLUMNS = (
     "case", "crop_id", "seed", "k1_true", "noise", "method", "status",
@@ -55,6 +51,16 @@ EXCEL_SHEET_NAMES = {
     "k1_magnitude": "K1 magnitude",
 }
 EXCEL_METHOD_NAMES = {
+    "dcs_paper_style": "Joint, iterative",
+    "sequential_paper_matched": "Sequential, one-shot",
+    "dcs_paper_no_prestitch": "Joint, no pre-stitch",
+    "sequential_paper_no_prestitch": "Sequential, no pre-stitch",
+    "dcs_paper_iter_1": "Joint, 1 iteration",
+    "dcs_paper_iter_2": "Joint, 2 iterations",
+    "dcs_paper_iter_5": "Joint, 5 iterations",
+    "dcs_paper_iter_10": "Joint, 10 iterations",
+    "sequential_paper_bound_010": "Sequential, +/-0.010 search",
+    "sequential_paper_bound_020": "Sequential, +/-0.020 search",
     "oracle_k1_paper": "Known k1",
     "dcs_paper_joint_oracle": "Joint, known k1",
 }
@@ -140,10 +146,9 @@ K1_MAGNITUDE_METHODS = (
 
 
 def subset_manifest(
-    manifest: dict[str, Any],
-    case_mode: str,
-) -> dict[str, Any]:
-    """Return the manifest subset required by one ablation specification."""
+    manifest,
+    case_mode,
+):
     if case_mode == "all":
         return manifest
     if case_mode == "distorted":
@@ -158,10 +163,9 @@ def subset_manifest(
 
 
 def load_spec(
-    spec: dict[str, Any],
-    manifest: dict[str, Any],
-) -> list[Record]:
-    """Load an ablation's records and its matching reference arms."""
+    spec,
+    manifest,
+):
     sub_manifest = subset_manifest(manifest, spec["cases"])
     wanted_cases = {case["case"] for case in sub_manifest["cases"]}
     # Load against the full manifest first: a reference directory contains
@@ -188,10 +192,9 @@ def load_spec(
 
 
 def load_magnitude(
-    results_dir: Path,
-    manifest: dict[str, Any],
-) -> list[Record]:
-    """Load and validate the optional lower-magnitude experiment."""
+    results_dir,
+    manifest,
+):
     rows = load_all(results_dir, manifest)
     check_complete(rows, manifest, K1_MAGNITUDE_METHODS)
     check_results(rows)
@@ -199,11 +202,10 @@ def load_magnitude(
 
 
 def column_value(
-    record: Record,
-    column: str,
-    ablation_name: str | None = None,
-) -> Any:
-    """Convert one result record field to an exportable cell value."""
+    record,
+    column,
+    ablation_name = None,
+):
     if column == "ablation":
         return ablation_name
     if column == "mi_quantization":
@@ -212,16 +214,14 @@ def column_value(
 
 
 def row_values(
-    record: Record,
-    columns: Sequence[str],
-    ablation_name: str | None = None,
-) -> list[Any]:
-    """Return a record in the requested export column order."""
+    record,
+    columns,
+    ablation_name = None,
+):
     return [column_value(record, column, ablation_name) for column in columns]
 
 
-def excel_records(records: list[Record]) -> list[Record]:
-    """Apply reader-friendly method labels to workbook records."""
+def excel_records(records):
     return [
         {**record, "method": EXCEL_METHOD_NAMES.get(
             record.get("method"), record.get("method")
@@ -231,12 +231,11 @@ def excel_records(records: list[Record]) -> list[Record]:
 
 
 def write_csv(
-    path: Path,
-    columns: Sequence[str],
-    records: list[Record],
-    ablation_name: str | None = None,
-) -> None:
-    """Write a compact result table as UTF-8 CSV."""
+    path,
+    columns,
+    records,
+    ablation_name = None,
+):
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("w", newline="", encoding="utf-8") as stream:
         writer = csv.writer(stream)
@@ -247,8 +246,7 @@ def write_csv(
         )
 
 
-def excel_column(index: int) -> str:
-    """Convert a one-based column index to an Excel column label."""
+def excel_column(index):
     result = ""
     while index:
         index, remainder = divmod(index - 1, 26)
@@ -256,8 +254,7 @@ def excel_column(index: int) -> str:
     return result
 
 
-def excel_cell(reference: str, value: Any, style: int = 0) -> str:
-    """Serialize one value as an inline-string or numeric XLSX cell."""
+def excel_cell(reference, value, style = 0):
     style_attr = f' s="{style}"' if style else ""
     if value is None or value == "":
         return f'<c r="{reference}"{style_attr}/>'
@@ -275,10 +272,9 @@ def excel_cell(reference: str, value: Any, style: int = 0) -> str:
 
 
 def worksheet_xml(
-    columns: Sequence[str],
-    records: list[Record],
-) -> str:
-    """Build one frozen-header, filtered worksheet XML document."""
+    columns,
+    records,
+):
     rows = [columns] + [
         row_values(record, columns)
         for record in records
@@ -293,7 +289,8 @@ def worksheet_xml(
 
     widths = []
     for column_number, column in enumerate(columns, start=1):
-        width = min(max(len(column) + 2, 12), 28)
+        values = [str(row[column_number - 1]) for row in rows]
+        width = min(max(max(map(len, values)) + 2, 12), 36)
         widths.append(
             f'<col min="{column_number}" max="{column_number}" '
             f'width="{width}" customWidth="1"/>'
@@ -314,8 +311,7 @@ def worksheet_xml(
     )
 
 
-def styles_xml() -> str:
-    """Return the minimal workbook style sheet used by the exporter."""
+def styles_xml():
     return (
         '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
         '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
@@ -346,11 +342,10 @@ def styles_xml() -> str:
 
 
 def write_xlsx(
-    path: Path,
-    sheets: list[tuple[str, list[Record]]],
-    columns: Sequence[str],
-) -> None:
-    """Write the supplied worksheets into a dependency-free XLSX archive."""
+    path,
+    sheets,
+    columns,
+):
     path.parent.mkdir(parents=True, exist_ok=True)
     content_types = [
         '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>',
@@ -420,8 +415,7 @@ def write_xlsx(
             )
 
 
-def main() -> None:
-    """Validate ablations and write detailed and reader-friendly exports."""
+def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--bench", type=Path, default=Path("benchmark"))
     parser.add_argument(
