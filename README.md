@@ -17,12 +17,11 @@ distortion.
 - `figures/`: figures used in the paper.
 - `scripts/`: benchmark generation and experiment runners.
 - `analysis/`: summary, export, metric, and figure code.
-- `test_benchmark.py`: repository and result checks.
 
 The manifests, code, result records, tables, and figures are tracked. Large
 case arrays and source crops are excluded from Git. The stored results and
-summary exports can be inspected from a clean clone. Full validation and an
-experiment rerun require rebuilding the case arrays from the source mosaic as
+summary exports can be inspected from a clean clone. Reproducing the
+experiments requires rebuilding the case arrays from the source mosaic as
 described below.
 
 ## Setup
@@ -97,14 +96,6 @@ python -m analysis.analyze_results --bench benchmark \
   --methods dcs_paper_style,sequential_paper_matched
 python -m analysis.make_figures --bench benchmark --out figures
 python -m analysis.make_tile_figure
-```
-
-## Check
-
-After rebuilding the benchmark inputs, run:
-
-```bash
-python test_benchmark.py
 ```
 
 The iterative workflow was reconstructed from version 1 of the
