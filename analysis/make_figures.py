@@ -26,11 +26,11 @@ COLORS = {
     "known_k1": "#2ca02c",
 }
 LABELS = {
-    "joint": "Joint, iterative",
-    "joint_np": "Joint, no pre-stitch",
-    "sequential": "Sequential, one-shot",
-    "sequential_np": "Sequential, no pre-stitch",
-    "known_k1": "True k1 supplied",
+    "joint": "Joint",
+    "joint_np": "Joint, no pre-stitching",
+    "sequential": "One-shot sequential",
+    "sequential_np": "One-shot sequential, no pre-stitching",
+    "known_k1": r"True $k_1$ supplied",
 }
 BOOT_SEED = 0
 
