@@ -1,0 +1,61 @@
+{
+  "purpose": "Small real-microscopy-derived simulation of tile overlap, blob features, and radial registration",
+  "source_image": "scikit-image human_mitosis sample / data/mitosis.tif",
+  "source_url": "https://gitlab.com/scikit-image/data/-/raw/2cdc5ce89b334d28f06a58c9f0ca21aa6992a5ba/AS_09125_050116030001_D03f00d0.tif",
+  "source_sha256": "2751ba667c4067c5d30817cff004aa06f6f6287f1cdbb5b8c9c6a500308cb456",
+  "source_shape_yx": [
+    512,
+    512
+  ],
+  "source_dtype": "uint8",
+  "source_license": "CC0, attributed by scikit-image documentation to David Root",
+  "tile_size_px": 240,
+  "overlap_fractions_requested": [
+    0.1,
+    0.25,
+    0.5,
+    0.75,
+    0.9
+  ],
+  "signed_radial_k1_values": [
+    -0.04,
+    -0.008,
+    0.0,
+    0.008,
+    0.04
+  ],
+  "radial_normalization": "x=(px-120)/120, y=(py-120)/120, r^2=x^2+y^2; q=p*(1+k1*r^2)",
+  "shared_mode": "k_a = k_b = signed_k1",
+  "opposite_mode": "k_a = signed_k1; k_b = -signed_k1",
+  "source_vertical_origins_px": [
+    16,
+    136,
+    256
+  ],
+  "tile_pair_count": 135,
+  "replication_note": "Each condition has three crop pairs from vertically shifted regions of the same image; these are repeated regions, not independent specimens or acquisitions.",
+  "feature_detector": "Difference-of-Gaussians bright maxima; 9-pixel local maxima neighborhood; 9-pixel greedy separation; z-normalized 13x13 patches",
+  "matching_rule": "Mutual nearest descriptor with two-sided Lowe ratio < 0.88",
+  "true_match_rule": "Undistort both matched points to source-image coordinates; error <= 3.0 px",
+  "accurate_registration_rule": "A returned model is counted accurate when it maps at least 95% of the fixed grid inside the target tile and held-out grid RMSE <= 2.0 px; failures remain separate.",
+  "estimators": {
+    "translation": "RANSAC translation in observed tile pixels",
+    "homography": "RANSAC homography in observed tile pixels",
+    "radial_aware": "Correct shared/opposite camera family supplied; grid-start radial-coefficient search plus robust known-plane translation fit"
+  },
+  "evaluation": "Held-out common source-coordinate grid mapped into each distorted tile; RMSE in observed pixels",
+  "seed_policy": "Deterministic SHA256-derived seeds from case identity",
+  "python": "3.14.6",
+  "numpy": "2.5.5",
+  "pandas": "3.1.2",
+  "scipy": "1.18.1",
+  "matplotlib": "3.11.2",
+  "pillow": "13.0.0",
+  "limitations": [
+    "All tile pairs are crops resampled from one public microscopy image, not separately acquired real tiles.",
+    "Three vertical crop bands are correlated observations from the same image and do not estimate specimen-to-specimen variability.",
+    "The synthetic radial warp is known and smooth; it does not simulate camera calibration uncertainty, motion, parallax, chromatic effects, changing illumination, or acquisition noise beyond the source image.",
+    "The radial-aware comparator is supplied the correct shared/opposite camera-family form and assumes pure translation on a plane; it is not the parent project stitcher or an attention model.",
+    "No attention mechanism is implemented or evaluated."
+  ]
+}
