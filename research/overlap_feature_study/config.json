@@ -1,0 +1,40 @@
+{
+  "base_seed": 20261202,
+  "image_width_px": 320,
+  "image_height_px": 320,
+  "overlap_fractions": [0.2, 0.5, 0.8],
+  "pattern_modes": ["unique", "periodic"],
+  "feature_spacing_px": {
+    "sparse": 54,
+    "dense": 36
+  },
+  "radial_distortion_abs_k1": [0.0, 0.008, 0.02, 0.04],
+  "distortion_normalization": "x=(px-cx)/(width/2), y=(py-cy)/(height/2), r^2=x^2+y^2; square-image corner radius is sqrt(2)",
+  "camera_modes": ["shared", "opposite_sign"],
+  "pilot_replicates_per_pattern_density": 5,
+  "pilot_overlap_fractions": [0.5],
+  "full_replicates_per_pattern_density": 10,
+  "descriptor_ratio_threshold": 0.88,
+  "ransac_inlier_threshold_px": 4.0,
+  "joint_initial_k_grid": [-0.04, 0.0, 0.04],
+  "joint_k1_bounds": [-0.05, 0.05],
+  "ransac_iterations_per_start": 100,
+  "equalized_ransac_hypothesis_budget": 900,
+  "true_correspondence_threshold_px": 3.0,
+  "accurate_registration_threshold_px": 3.0,
+  "expected_patterns_before_run": [
+    "Higher overlap and denser features should increase available correspondences and tend to improve registration, with variation by pattern mode.",
+    "Unique local constellations should yield fewer ambiguous matches than repeated motifs at matched feature spacing and contrast.",
+    "Joint radial estimation should improve geometric registration and recover k1 over the conventional homography baseline when distortion is nonzero and the model assumptions hold; it may not help at zero distortion or when feature matches are insufficient."
+  ],
+  "notes": [
+    "The unit of replication is an independently seeded synthetic scene, not a keypoint or pixel.",
+    "Overlap and distortion variants are repeated measurements on the same scene seed.",
+    "The zero-distortion condition is generated once per scene/overlap to avoid duplicated identical images under shared and opposite-sign camera labels.",
+    "The secondary two-camera condition is deterministic equal-magnitude opposite-sign k1 (k1_B = -k1_A), not arbitrary independent draws; shared-k1 is the primary same-lens condition.",
+    "The k1=0.04 condition is a safe-range stress test, not assumed to represent typical microscope optics.",
+    "Pattern variants share the same seeded low-frequency background and sensor-noise fields within replicate and density; their local motif geometry differs.",
+    "The radial-aware estimator is told whether the pair uses shared or opposite-sign k1; this model-family knowledge is an explicit prior.",
+    "Signed coefficient signs are assigned by replicate parity, so positive-versus-negative sign contrasts use different scene seeds and are unpaired; magnitude contrasts repeat within a scene."
+  ]
+}
