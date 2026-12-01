@@ -1,0 +1,36 @@
+{
+  "purpose": "idealized shared-lens identifiability with oracle correspondences",
+  "replicates": 20,
+  "seeds": [
+    31000,
+    31019
+  ],
+  "tile_width_px": 1024,
+  "overlap": [
+    0.1,
+    0.25,
+    0.5,
+    0.75,
+    0.95,
+    1.0
+  ],
+  "point_counts": [
+    8,
+    32,
+    128
+  ],
+  "k_values": [
+    -0.04,
+    -0.008,
+    0.0,
+    0.008,
+    0.04
+  ],
+  "noise_sigma_px_per_view": 0.25,
+  "fit_k_bound": 0.08,
+  "python": "3.14.6",
+  "numpy": "2.5.5",
+  "scipy": "1.18.1",
+  "matplotlib": "3.11.2",
+  "warning": "At 100% overlap shared k is unidentifiable and not estimated. No 0% overlap landmarks exist."
+}
