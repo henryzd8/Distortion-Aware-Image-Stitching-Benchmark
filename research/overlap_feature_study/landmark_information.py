@@ -34,7 +34,7 @@ OVERLAPS = (0.10, 0.25, 0.50, 0.75, 0.95, 1.0)
 POINT_COUNTS = (8, 32, 128)
 DISTORTIONS = (-0.04, -0.008, 0.0, 0.008, 0.04)
 SIGMA_PX = 0.25
-K_BOUND = 0.08
+K_BOUND = 0.05
 
 
 def distort(points: np.ndarray, k: float) -> np.ndarray:

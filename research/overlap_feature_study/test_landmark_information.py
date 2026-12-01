@@ -14,6 +14,13 @@ class LandmarkInformationTests(unittest.TestCase):
         for k in (-0.04, 0.0, 0.04):
             np.testing.assert_allclose(model.undistort(model.distort(points, k), k), points, atol=1e-10)
 
+    def test_fitting_bounds_invert_entire_observed_sensor(self):
+        xy = np.linspace(-1.0, 1.0, 9)
+        x, y = np.meshgrid(xy, xy)
+        observed = np.column_stack((x.ravel(), y.ravel()))
+        for k in (-model.K_BOUND, model.K_BOUND):
+            np.testing.assert_allclose(model.distort(model.undistort(observed, k), k), observed, atol=1e-9)
+
     def test_truth_reprojects_and_can_be_recovered_without_noise(self):
         overlap, true_k = 0.5, 0.008
         a, b = model.visible_landmarks(np.random.default_rng(3), overlap, true_k, 128)
@@ -21,7 +28,7 @@ class LandmarkInformationTests(unittest.TestCase):
         true_parameters = np.array([2 * (1 - overlap), 0.0, true_k])
         np.testing.assert_allclose(model.residual(true_parameters, za, zb), 0, atol=1e-8)
         fit = least_squares(model.residual, [1.0, 0.0, 0.0], args=(za, zb),
-                            bounds=([-2.5, -2.5, -0.08], [2.5, 2.5, 0.08]))
+                            bounds=([-2.5, -2.5, -model.K_BOUND], [2.5, 2.5, model.K_BOUND]))
         np.testing.assert_allclose(fit.x, true_parameters, atol=1e-6)
 
     def test_same_seed_samples_same_points_at_different_distortions(self):

@@ -27,7 +27,7 @@
     0.04
   ],
   "noise_sigma_px_per_view": 0.25,
-  "fit_k_bound": 0.08,
+  "fit_k_bound": 0.05,
   "python": "3.14.6",
   "numpy": "2.5.5",
   "scipy": "1.18.1",
